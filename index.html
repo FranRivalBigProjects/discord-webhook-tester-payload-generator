@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Discord Webhook Tester & Payload Generator</title>
+<meta name="description" content="Validate a Discord webhook URL, build a JSON payload with embeds, generate the matching curl command, and send a test message directly from your browser.">
+<meta name="google-site-verification" content="REPLACE_WITH_YOUR_VERIFICATION_CODE">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  background: #0d0f12;
+  color: #d7dbe0;
+  font-family: 'JetBrains Mono', monospace;
+  line-height: 1.6;
+  padding: 24px 16px 60px 16px;
+}
+.wrap { max-width: 760px; margin: 0 auto; }
+h1 { font-size: 22px; color: #7ee787; margin-bottom: 6px; }
+.subtitle { color: #8b949e; font-size: 14px; margin-bottom: 24px; }
+.panel {
+  background: #14171a;
+  border: 1px solid #2a2f36;
+  border-radius: 6px;
+  padding: 18px;
+  margin-bottom: 20px;
+}
+.panel h2 { font-size: 15px; color: #58a6ff; margin-bottom: 12px; }
+label { display: block; font-size: 12px; color: #8b949e; margin: 10px 0 4px 0; }
+input[type="text"], textarea, input[type="color"] {
+  width: 100%;
+  background: #0a0c0e;
+  border: 1px solid #2a2f36;
+  border-radius: 4px;
+  color: #d7dbe0;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 13px;
+  padding: 10px;
+}
+textarea { min-height: 70px; resize: vertical; }
+.status { font-size: 13px; margin-top: 10px; }
+.status.ok { color: #7ee787; }
+.status.bad { color: #f85149; }
+.status.info { color: #58a6ff; }
+.output {
+  background: #0a0c0e;
+  border: 1px solid #2a2f36;
+  border-radius: 4px;
+  padding: 14px;
+  font-size: 12px;
+  color: #d7dbe0;
+  white-space: pre-wrap;
+  word-break: break-all;
+  margin-top: 10px;
+}
+.btn {
+  background: #238636;
+  color: #fff;
+  border: none;
+  border-radius: 4px;
+  padding: 10px 16px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 13px;
+  cursor: pointer;
+  margin-right: 8px;
+  margin-top: 12px;
+}
+.btn.secondary { background: #21262d; border: 1px solid #2a2f36; }
+.row { display: grid; grid-template-columns: 1fr; gap: 0; }
+@media (min-width: 560px) {
+  .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+}
+article { font-size: 13px; color: #a9b1bb; margin-top: 30px; }
+article h2 { font-size: 15px; color: #58a6ff; margin: 20px 0 8px 0; }
+article p { margin-bottom: 10px; }
+footer { text-align: center; font-size: 11px; color: #4a5158; margin-top: 40px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<h1>Discord Webhook Tester & Payload Generator</h1>
+<p class="subtitle">Validate your webhook URL, build a message payload with an embed, and send a test message or copy the curl command.</p>
+
+<div class="panel">
+<h2>1. Webhook URL</h2>
+<input type="text" id="webhookUrl" placeholder="https://discord.com/api/webhooks/123456789/your-token">
+<div class="status" id="urlStatus"></div>
+</div>
+
+<div class="panel">
+<h2>2. Message</h2>
+<label>Content</label>
+<textarea id="msgContent" placeholder="Message text"></textarea>
+<div class="row-2">
+<div>
+<label>Username override (optional)</label>
+<input type="text" id="msgUsername" placeholder="Bot name">
+</div>
+<div>
+<label>Avatar URL (optional)</label>
+<input type="text" id="msgAvatar" placeholder="https://...">
+</div>
+</div>
+<label>Embed title (optional)</label>
+<input type="text" id="embedTitle" placeholder="Embed title">
+<label>Embed description (optional)</label>
+<textarea id="embedDesc" placeholder="Embed description"></textarea>
+<label>Embed color</label>
+<input type="color" id="embedColor" value="#58a6ff">
+</div>
+
+<div class="panel">
+<h2>3. Output</h2>
+<button class="btn" id="buildBtn">Build Payload</button>
+<button class="btn secondary" id="sendBtn">Send Test Message</button>
+<div class="status" id="sendStatus"></div>
+<div class="output" id="jsonOutput">Payload will appear here.</div>
+<div class="output" id="curlOutput">curl command will appear here.</div>
+</div>
+
+<article>
+<h2>How Discord Webhooks Work</h2>
+<p>A Discord webhook is a unique URL tied to one channel. Any HTTP POST request sent to that URL with a valid JSON body posts a message to that channel, without needing a bot account or OAuth token. This makes webhooks the fastest way to send automated alerts, logs, or notifications from another app.</p>
+<h2>Webhook URL Format</h2>
+<p>A valid webhook URL follows the pattern https://discord.com/api/webhooks/WEBHOOK_ID/WEBHOOK_TOKEN. The ID is numeric and the token is a long alphanumeric string. If either part is missing, requests will fail.</p>
+<h2>About the Test Send</h2>
+<p>The test send happens directly from your browser to Discord's servers. Your webhook URL is never sent anywhere else, and nothing is logged by this page.</p>
+</article>
+
+<footer>Client-side tool. Your webhook URL is never stored or sent to any server other than Discord.</footer>
+</div>
+
+<script>
+function validateUrl() {
+  var url = document.getElementById('webhookUrl').value.trim();
+  var statusEl = document.getElementById('urlStatus');
+  var pattern = /^https:\/\/(www\.)?(canary\.|ptb\.)?discord(app)?\.com\/api\/webhooks\/[0-9]+\/[A-Za-z0-9_\-]+$/;
+  if (!url) {
+    statusEl.innerHTML = '';
+    statusEl.className = 'status';
+    return false;
+  }
+  if (pattern.test(url)) {
+    statusEl.innerHTML = 'Valid webhook URL format.';
+    statusEl.className = 'status ok';
+    return true;
+  }
+  statusEl.innerHTML = 'This does not match the expected webhook URL format.';
+  statusEl.className = 'status bad';
+  return false;
+}
+
+function hexToDecimal(hex) {
+  hex = hex.replace('#', '');
+  return parseInt(hex, 16);
+}
+
+function buildPayload() {
+  var content = document.getElementById('msgContent').value;
+  var username = document.getElementById('msgUsername').value;
+  var avatar = document.getElementById('msgAvatar').value;
+  var embedTitle = document.getElementById('embedTitle').value;
+  var embedDesc = document.getElementById('embedDesc').value;
+  var embedColor = document.getElementById('embedColor').value;
+
+  var payload = {};
+  if (content) { payload.content = content; }
+  if (username) { payload.username = username; }
+  if (avatar) { payload.avatar_url = avatar; }
+  if (embedTitle || embedDesc) {
+    var embed = {};
+    if (embedTitle) { embed.title = embedTitle; }
+    if (embedDesc) { embed.description = embedDesc; }
+    embed.color = hexToDecimal(embedColor);
+    payload.embeds = [embed];
+  }
+
+  var jsonStr = JSON.stringify(payload, null, 2);
+  document.getElementById('jsonOutput').innerHTML = jsonStr;
+
+  var url = document.getElementById('webhookUrl').value.trim() || 'YOUR_WEBHOOK_URL';
+  var curl = 'curl -X POST "' + url + '" -H "Content-Type: application/json" -d \'' + JSON.stringify(payload) + '\'';
+  document.getElementById('curlOutput').innerHTML = curl;
+
+  return payload;
+}
+
+function sendTest() {
+  var statusEl = document.getElementById('sendStatus');
+  var isValid = validateUrl();
+  if (!isValid) {
+    statusEl.innerHTML = 'Enter a valid webhook URL before sending.';
+    statusEl.className = 'status bad';
+    return;
+  }
+  var payload = buildPayload();
+  if (!payload.content && !payload.embeds) {
+    statusEl.innerHTML = 'Add message content or an embed before sending.';
+    statusEl.className = 'status bad';
+    return;
+  }
+  var url = document.getElementById('webhookUrl').value.trim();
+  statusEl.innerHTML = 'Sending...';
+  statusEl.className = 'status info';
+
+  fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  }).then(function(response) {
+    if (response.status === 204 || response.ok) {
+      statusEl.innerHTML = 'Test message sent successfully.';
+      statusEl.className = 'status ok';
+    } else {
+      statusEl.innerHTML = 'Discord returned status ' + response.status + '. Check your webhook URL.';
+      statusEl.className = 'status bad';
+    }
+  }).catch(function(err) {
+    statusEl.innerHTML = 'Request failed. Check your webhook URL and network connection.';
+    statusEl.className = 'status bad';
+  });
+}
+
+document.getElementById('webhookUrl').addEventListener('input', validateUrl);
+document.getElementById('buildBtn').addEventListener('click', buildPayload);
+document.getElementById('sendBtn').addEventListener('click', sendTest);
+</script>
+</body>
+</html>
